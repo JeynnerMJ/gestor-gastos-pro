@@ -15,16 +15,16 @@ const CATEGORIES = [
   'Otros'
 ];
 
-const SAMPLE_DATA = [
-  { id: 'm1', desc: 'Supermercado Semana 1', amount: 125000, type: 'gasto', category: 'Alimentación', date: '2024-01-05' },
-  { id: 'm2', desc: 'Salario Mensual', amount: 3500000, type: 'ingreso', category: 'Otros', date: '2024-01-01' },
-  { id: 'm3', desc: 'Transporte Público', amount: 45000, type: 'gasto', category: 'Transporte', date: '2024-01-06' },
-  { id: 'm4', desc: 'Factura de Internet', amount: 90000, type: 'gasto', category: 'Servicios', date: '2024-01-07' },
-  { id: 'm5', desc: 'Cine con amigos', amount: 35000, type: 'gasto', category: 'Ocio', date: '2024-01-08' },
-  { id: 'm6', desc: 'Ahorro Mensual', amount: 500000, type: 'ingreso', category: 'Inversión/Ahorro', date: '2024-01-10' },
-  { id: 'm7', desc: 'Restaurante', amount: 85000, type: 'gasto', category: 'Alimentación', date: '2024-01-12' },
-  { id: 'm8', desc: 'Gasolina', amount: 110000, type: 'gasto', category: 'Transporte', date: '2024-01-14' }
+const SAMPLE_TEMPLATES = [
+  { desc: 'Salario Mensual', amount: 3200000, type: 'ingreso', category: 'Otros', day: 1 },
+  { desc: 'Freelance Diseño Web', amount: 850000, type: 'ingreso', category: 'Inversión/Ahorro', day: 5 },
+  { desc: 'Supermercado Semana 1', amount: 145000, type: 'gasto', category: 'Alimentación', day: 3 },
+  { desc: 'Transporte Público', amount: 68000, type: 'gasto', category: 'Transporte', day: 7 },
+  { desc: 'Factura de Internet', amount: 95000, type: 'gasto', category: 'Servicios', day: 10 }
 ];
+
+const META_KEY = 'gestor_finanzas_meta_ahorro';
+let metaMensual = 0;
 
 // --- Estado ---
 let movements = [];
@@ -51,7 +51,13 @@ const els = {
   importJson: document.getElementById('importJson'),
   importFile: document.getElementById('importFile'),
   chartCanvas: document.getElementById('expenseChart'),
-  chartLegend: document.getElementById('chartLegend')
+  chartLegend: document.getElementById('chartLegend'),
+  metaAhorro: document.getElementById('metaAhorro'),
+  guardarMeta: document.getElementById('guardarMeta'),
+  progressFill: document.getElementById('progressFill'),
+  metaAhorrado: document.getElementById('metaAhorrado'),
+  metaTotal: document.getElementById('metaTotal'),
+  metaPorcentaje: document.getElementById('metaPorcentaje')
 };
 
 // --- Utilidades ---
@@ -95,7 +101,17 @@ function saveMovements() {
 }
 
 function seedSampleData() {
-  movements = [...SAMPLE_DATA];
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  movements = SAMPLE_TEMPLATES.map(t => ({
+    id: generateId(),
+    desc: t.desc,
+    amount: t.amount,
+    type: t.type,
+    category: t.category,
+    date: `${year}-${month}-${String(t.day).padStart(2, '0')}`
+  }));
   saveMovements();
 }
 
@@ -275,6 +291,38 @@ function renderLegend(entries) {
   });
 }
 
+// --- Meta de ahorro ---
+function loadMeta() {
+  try {
+    const raw = localStorage.getItem(META_KEY);
+    if (!raw) return 0;
+    const v = parseFloat(raw);
+    return isNaN(v) ? 0 : v;
+  } catch { return 0; }
+}
+
+function saveMeta() {
+  try { localStorage.setItem(META_KEY, String(metaMensual)); } catch {}
+}
+
+function getAhorroMes() {
+  const month = currentMonth();
+  return movements.filter(m => m.category === 'Inversión/Ahorro' && getMonthKey(m.date) === month)
+    .reduce((acc, m) => acc + m.amount, 0);
+}
+
+function renderAhorro() {
+  const ahorrado = getAhorroMes();
+  const pct = metaMensual > 0 ? Math.min((ahorrado / metaMensual) * 100, 100) : 0;
+  if (els.progressFill) {
+    els.progressFill.style.width = `${pct}%`;
+    els.progressFill.style.background = metaMensual > 0 && ahorrado >= metaMensual ? '#22c55e' : 'var(--accent)';
+  }
+  if (els.metaAhorrado) els.metaAhorrado.textContent = formatCOP(ahorrado);
+  if (els.metaTotal) els.metaTotal.textContent = formatCOP(metaMensual);
+  if (els.metaPorcentaje) els.metaPorcentaje.textContent = `${pct.toFixed(0)}%`;
+}
+
 // --- Exportar / Importar ---
 function exportCSV() {
   if (movements.length === 0) {
@@ -296,7 +344,8 @@ function exportCSV() {
 function exportJSON() {
   const data = {
     exportedAt: new Date().toISOString(),
-    movements
+    movements,
+    metaMensual
   };
   downloadFile(JSON.stringify(data, null, 2), 'backup_finanzas.json', 'application/json');
 }
@@ -310,7 +359,9 @@ function importJSON(file) {
         : Array.isArray(parsed) ? parsed : [];
       if (imported.length === 0) throw new Error('Sin movimientos');
       movements = imported.map((m, i) => ({ ...m, id: m.id || `imp_${i}_${Date.now()}` }));
+      metaMensual = parsed.metaMensual ?? 0;
       saveMovements();
+      saveMeta();
       render();
       alert(`Se importaron ${movements.length} movimientos.`);
     } catch (err) {
@@ -348,6 +399,7 @@ function render() {
   renderStats();
   renderTable();
   drawChart();
+  renderAhorro();
 }
 
 // --- Event listeners ---
@@ -385,6 +437,18 @@ function initListeners() {
     if (e.target.files[0]) importJSON(e.target.files[0]);
     e.target.value = '';
   });
+
+  els.guardarMeta.addEventListener('click', () => {
+    const val = parseFloat(els.metaAhorro.value);
+    if (isNaN(val) || val < 0) {
+      alert('Ingresa una meta válida en COP.');
+      return;
+    }
+    metaMensual = val;
+    saveMeta();
+    renderAhorro();
+    els.metaAhorro.value = '';
+  });
 }
 
 // --- Inicialización ---
@@ -395,6 +459,7 @@ function init() {
   } else {
     movements = stored;
   }
+  metaMensual = loadMeta();
   setToday();
   initListeners();
   render();

@@ -149,13 +149,32 @@
     </div>
   </section>
 
-  <!-- Gráfico -->
+  <!-- Gráfico y Metas de Ahorro -->
   <section class="card-chart-section">
     <div class="card card-chart">
       <h2 class="section-title">Distribución de Gastos por Categoría</h2>
       <div class="chart-wrapper">
         <canvas id="expenseChart" width="400" height="400"></canvas>
         <div class="chart-legend" id="chartLegend"></div>
+      </div>
+
+      <div class="card-meta">
+        <h3 class="meta-title">Meta de Ahorro Mensual</h3>
+        <div class="meta-controls">
+          <label for="metaAhorro">Meta (COP)</label>
+          <input type="number" id="metaAhorro" min="0" step="0.01" placeholder="0">
+          <button type="button" class="btn btn-primary btn-small" id="guardarMeta">Guardar</button>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="meta-stats">
+          <span id="metaAhorrado">$0</span>
+          <span class="meta-sep">de</span>
+          <span id="metaTotal">$0</span>
+          <span id="metaPorcentaje">0%</span>
+        </div>
+        <p class="meta-hint">Se calcula a partir de los movimientos en la categoría <strong>Inversión/Ahorro</strong> del mes actual.</p>
       </div>
     </div>
   </section>
